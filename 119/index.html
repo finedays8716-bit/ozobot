@@ -283,12 +283,13 @@ function update(dt){
   for(let i=sprays.length-1;i>=0;i--){const p=sprays[i];p.x+=p.vx*step;p.y+=p.vy*step;p.vy+=0.25*step;p.life-=dt;if(p.life<=0||p.y>H+20)sprays.splice(i,1);}
 }
 
+const DEFAULT_BG_URL="https://d8j0ntlcm91z4.cloudfront.net/user_3Ed5erf0eS8bgbD4OMIqweCYa9x/hf_20260730_083356_61936182-557b-4ee1-b785-18becb4d72fe.png";
+const defaultBg=new Image(); defaultBg.src=DEFAULT_BG_URL;
+function coverDraw(img){const ir=img.width/img.height,sr=W/H;let dw,dh,dx,dy;if(ir>sr){dh=H;dw=H*ir;dx=(W-dw)/2;dy=0;}else{dw=W;dh=W/ir;dx=0;dy=(H-dh)/2;}sctx.drawImage(img,dx,dy,dw,dh);}
 function drawBackground(){
-  if(bgIndex>=0&&backgrounds[bgIndex]&&backgrounds[bgIndex].img.complete){
-    const img=backgrounds[bgIndex].img,ir=img.width/img.height,sr=W/H;let dw,dh,dx,dy;
-    if(ir>sr){dh=H;dw=H*ir;dx=(W-dw)/2;dy=0;}else{dw=W;dh=W/ir;dx=0;dy=(H-dh)/2;}
-    sctx.drawImage(img,dx,dy,dw,dh);
-  }else{const g=sctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#15171f');g.addColorStop(1,'#080a0f');sctx.fillStyle=g;sctx.fillRect(0,0,W,H);}
+  if(bgIndex>=0&&backgrounds[bgIndex]&&backgrounds[bgIndex].img.complete){coverDraw(backgrounds[bgIndex].img);}
+  else if(defaultBg.complete&&defaultBg.naturalWidth>0){coverDraw(defaultBg);}
+  else{const g=sctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#15171f');g.addColorStop(1,'#080a0f');sctx.fillStyle=g;sctx.fillRect(0,0,W,H);}
 }
 function drawCam(){
   if(camAlpha<=0.01||cam.readyState<2)return;
