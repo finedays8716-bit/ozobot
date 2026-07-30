@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>불을 꺼요! · 웹캠 AR 소방 체험</title>
+<title>불을 꺼요! · 웹캠 AR 소방 체험 (손 인식)</title>
 <style>
   :root{
     --ember:#ff7a18; --ember-hot:#ffd54a; --water:#46c2ff;
@@ -22,15 +22,16 @@
   #gauge{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#ffb020,#ff5a2c);transition:width .15s linear;}
   #timer{min-width:64px;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:18px;text-shadow:0 1px 4px rgba(0,0,0,.7);}
   #gaugeLabel{font-size:12px;color:var(--txt-dim);letter-spacing:.04em;}
+  #handTag{position:absolute;top:14px;right:18px;z-index:6;font-size:13px;font-weight:700;color:var(--water);background:rgba(0,0,0,.4);padding:6px 12px;border-radius:99px;border:1px solid var(--panel-line);pointer-events:none;}
 
   #bar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:9;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:18px;background:var(--panel);border:1px solid var(--panel-line);backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.45);max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:center;}
   button{font-family:inherit;font-weight:700;color:var(--txt);border:1px solid var(--panel-line);background:rgba(255,255,255,.06);border-radius:12px;padding:12px 16px;font-size:15px;cursor:pointer;transition:transform .08s ease,background .15s ease;}
   button:hover{background:rgba(255,255,255,.12);}
   button:active{transform:scale(.96);}
+  button:disabled{opacity:.55;cursor:default;}
   button.primary{background:linear-gradient(180deg,#ff7a18,#ff4d1c);border-color:transparent;color:#1a0f06;}
   button:focus-visible{outline:3px solid var(--water);outline-offset:2px;}
   .ctl{display:flex;align-items:center;gap:7px;color:var(--txt-dim);font-size:13px;font-weight:600;}
-  input[type=range]{width:96px;accent-color:var(--ember);}
   .thumbs{display:flex;gap:6px;align-items:center;}
   .thumb{width:40px;height:40px;border-radius:9px;background-size:cover;background-position:center;border:2px solid transparent;cursor:pointer;}
   .thumb.active{border-color:var(--ember-hot);}
@@ -46,34 +47,33 @@
   #ovThumbs .thumb{width:64px;height:48px;}
   .bgAdd{cursor:pointer;font-weight:700;font-size:15px;padding:11px 18px;border-radius:12px;background:rgba(255,255,255,.10);border:1px solid var(--panel-line);}
   .bgAdd:hover{background:rgba(255,255,255,.16);}
-  .tiny{font-size:12.5px;color:var(--txt-dim);line-height:1.5;max-width:420px;}
+  .tiny{font-size:12.5px;color:var(--txt-dim);line-height:1.5;max-width:440px;}
   #startBtn{pointer-events:auto;font-size:22px;padding:16px 46px;border-radius:16px;box-shadow:0 8px 28px rgba(255,90,30,.4);}
   .hidden{display:none !important;}
   #hint{position:absolute;bottom:84px;left:50%;transform:translateX(-50%);z-index:4;color:var(--txt);font-size:14px;font-weight:600;background:rgba(0,0,0,.45);padding:8px 14px;border-radius:99px;border:1px solid var(--panel-line);opacity:0;transition:opacity .4s;}
-  #err{color:#ff9b9b;font-size:13px;max-width:520px;line-height:1.5;pointer-events:auto;}
+  #err{color:#ff9b9b;font-size:13px;max-width:540px;line-height:1.5;pointer-events:auto;}
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="scene"></canvas>
   <video id="cam" playsinline autoplay muted></video>
-  <canvas id="motion"></canvas>
 
   <div id="hud" class="hidden">
     <span id="gaugeLabel">불길</span>
     <div id="gaugeWrap"><div id="gauge"></div></div>
     <span id="timer">0.0초</span>
   </div>
+  <div id="handTag" class="hidden">손 0개</div>
 
-  <div id="hint">두 손을 모아 불 위에서 휘저어 보세요 💧</div>
+  <div id="hint">손바닥을 펴서 불 쪽으로 가져가 보세요 🧯</div>
 
   <div id="bar">
     <button id="resetBtn">다시</button>
     <span class="ctl">배경<span class="thumbs" id="thumbs"></span>
       <label for="bgInput" class="thumb" style="display:grid;place-items:center;background:rgba(255,255,255,.06);font-size:20px;">＋</label>
     </span>
-    <span class="ctl">나 보이기 <input id="camOpacity" type="range" min="0" max="100" value="35"></span>
-    <span class="ctl">감도(멀면↑) <input id="sens" type="range" min="0" max="100" value="62"></span>
+    <span class="ctl">나 보이기 <input id="camOpacity" type="range" min="0" max="100" value="35" style="width:96px;accent-color:var(--ember);"></span>
     <span class="ctl">난이도
       <span class="seg" id="diffSeg">
         <button data-d="normal" class="on">보통</button>
@@ -86,13 +86,13 @@
 
   <div id="overlay">
     <h1>불을 꺼요! 🚒</h1>
-    <p>웹캠 앞에서 <b>두 손을 모아 휘저으면</b> 소방호스 물줄기가 뻗어 나가요.<br>
-       한 곳만 끄면 다른 곳이 다시 번지니, 빠르게 옮겨 다니며 꺼 주세요. 두 명이 함께 해도 됩니다.</p>
+    <p>웹캠 앞에서 <b>손바닥을 펴면</b> 소방호스가 손에 씌워져요.<br>
+       호스를 불 쪽으로 가져가면 물줄기가 나가 불을 꺼요. 손은 <b>최대 4개(두 명)</b>까지 인식돼요.</p>
     <div id="bgPick">
       <div id="ovThumbs"></div>
       <label class="bgAdd" for="bgInput">＋ 배경 그림 추가</label>
-      <p class="tiny">가로형(16:9) 이미지를 권장해요 · 권장 1920×1080, 최소 1280×720 · JPG·PNG<br>
-         화면에 꽉 차게 표시되며, 비율이 다르면 가운데 기준으로 잘려요. 안 넣으면 어두운 기본 배경으로 시작해요.</p>
+      <p class="tiny">가로형(16:9) 권장 1920×1080, 최소 1280×720 · JPG·PNG · 화면에 꽉 차게 표시돼요.<br>
+         첫 실행 때 손 인식 준비에 몇 초 걸릴 수 있어요(인터넷 연결 필요).</p>
     </div>
     <button class="primary" id="startBtn">시작</button>
     <div id="err"></div>
@@ -100,348 +100,319 @@
   <input id="bgInput" type="file" accept="image/*" multiple hidden>
 </div>
 
-<script>
-"use strict";
-(function(){
-  const scene=document.getElementById('scene'), sctx=scene.getContext('2d');
-  const cam=document.getElementById('cam');
-  const motion=document.getElementById('motion'), mctx=motion.getContext('2d',{willReadFrequently:true});
-  const overlay=document.getElementById('overlay'), errBox=document.getElementById('err');
-  const hud=document.getElementById('hud'), gauge=document.getElementById('gauge'), timerEl=document.getElementById('timer');
-  const hint=document.getElementById('hint');
-  const thumbs=document.getElementById('thumbs'), ovThumbs=document.getElementById('ovThumbs');
+<script type="module">
+import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MODEL="https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
-  const MW=160,MH=120, COLS=24,ROWS=18;
-  let DPR=Math.min(window.devicePixelRatio||1,2), W=0,H=0;
-  let mirror=true, camAlpha=0.35, soundOn=true;
-  let sensV=62, sensitivity=20, cellCut=400, nozzleAct=1700, strDenom=15000;
-  function recalcSens(){const t=sensV/100; sensitivity=34-26*t; cellCut=900-680*t; nozzleAct=4200-3200*t; strDenom=30000-21000*t;}
-  recalcSens();
+const scene=document.getElementById('scene'), sctx=scene.getContext('2d');
+const cam=document.getElementById('cam');
+const overlay=document.getElementById('overlay'), errBox=document.getElementById('err');
+const hud=document.getElementById('hud'), gauge=document.getElementById('gauge'), timerEl=document.getElementById('timer');
+const hint=document.getElementById('hint'), handTag=document.getElementById('handTag');
+const thumbs=document.getElementById('thumbs'), ovThumbs=document.getElementById('ovThumbs');
+const startBtn=document.getElementById('startBtn');
 
-  const DIFF={
-    normal:{n:3, base:0.55, growth:0.062, spreadEvery:8, maxSources:6, waterRate:0.48},
-    hard:  {n:4, base:0.7,  growth:0.10,  spreadEvery:5, maxSources:8, waterRate:0.38}
-  };
-  let difficulty=DIFF.normal;
+let DPR=Math.min(window.devicePixelRatio||1,2), W=0,H=0;
+let mirror=true, camAlpha=0.35, soundOn=true;
 
-  let running=false, won=false, started=false, elapsed=0, lastT=0;
-  let prevGray=null;
-  const motionGrid=new Float32Array(COLS*ROWS);
+const DIFF={
+  normal:{n:3, base:0.55, growth:0.062, spreadEvery:8, maxSources:6, waterRate:0.48},
+  hard:  {n:4, base:0.7,  growth:0.10,  spreadEvery:5, maxSources:8, waterRate:0.38}
+};
+let difficulty=DIFF.normal;
 
-  const backgrounds=[]; let bgIndex=-1;
-  const fireSources=[], embers=[], smokes=[], sprays=[];
-  let nozzles=[];
-  const FIRE_CAP=1300, WATER_CAP=1200, SMOKE_CAP=340;
+let running=false, won=false, started=false, elapsed=0, lastT=0;
+const backgrounds=[]; let bgIndex=-1;
+const fireSources=[], embers=[], smokes=[], sprays=[];
+let nozzles=[];
+const FIRE_CAP=1300, WATER_CAP=1200, SMOKE_CAP=340;
 
-  function resize(){
-    DPR=Math.min(window.devicePixelRatio||1,2);
-    W=window.innerWidth;H=window.innerHeight;
-    scene.width=W*DPR;scene.height=H*DPR;sctx.setTransform(DPR,0,0,DPR,0,0);
-    motion.width=MW;motion.height=MH;
-  }
-  window.addEventListener('resize',resize); resize();
+let handLandmarker=null, lastVideoTime=-1, lastHands=[];
 
-  /* ───── 사운드(Web Audio 합성) ───── */
-  let actx=null, master=null, fireGain=null, waterGain=null, noiseW=null;
-  function makeNoise(type){
-    const len=actx.sampleRate*2, buf=actx.createBuffer(1,len,actx.sampleRate), d=buf.getChannelData(0);
-    if(type==='brown'){let last=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+0.02*w)/1.02;d[i]=last*3.2;}}
-    else{for(let i=0;i<len;i++)d[i]=Math.random()*2-1;}
-    return buf;
-  }
-  function initAudio(){
-    if(actx){ if(actx.state==='suspended')actx.resume(); return; }
-    const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
-    actx=new AC();
-    master=actx.createGain(); master.gain.value=0.9; master.connect(actx.destination);
-    noiseW=makeNoise('white');
-    // 불: 브라운 노이즈 → 로우패스
-    const fb=actx.createBufferSource(); fb.buffer=makeNoise('brown'); fb.loop=true;
-    const flo=actx.createBiquadFilter(); flo.type='lowpass'; flo.frequency.value=720;
-    fireGain=actx.createGain(); fireGain.gain.value=0;
-    fb.connect(flo); flo.connect(fireGain); fireGain.connect(master); fb.start();
-    // 물: 화이트 노이즈 → 하이패스(쉬익)
-    const wb=actx.createBufferSource(); wb.buffer=noiseW; wb.loop=true;
-    const whi=actx.createBiquadFilter(); whi.type='highpass'; whi.frequency.value=1400;
-    const wbp=actx.createBiquadFilter(); wbp.type='bandpass'; wbp.frequency.value=3200; wbp.Q.value=0.6;
-    waterGain=actx.createGain(); waterGain.gain.value=0;
-    wb.connect(whi); whi.connect(wbp); wbp.connect(waterGain); waterGain.connect(master); wb.start();
-  }
-  function crackle(){
-    if(!actx)return;
-    const s=actx.createBufferSource(); s.buffer=noiseW;
-    const f=actx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1200+Math.random()*2600; f.Q.value=2;
-    const g=actx.createGain(); s.connect(f); f.connect(g); g.connect(master);
-    const t=actx.currentTime, peak=0.12+Math.random()*0.18;
-    g.gain.setValueAtTime(0.0001,t);
-    g.gain.exponentialRampToValueAtTime(peak,t+0.005);
-    g.gain.exponentialRampToValueAtTime(0.0001,t+0.07+Math.random()*0.06);
-    s.start(t); s.stop(t+0.15);
-  }
-  function updateAudio(dt){
-    if(!actx)return;
-    const tf=totalFire(), now=actx.currentTime;
-    fireGain.gain.setTargetAtTime(soundOn?Math.min(0.55,tf*0.13):0, now,0.18);
-    let wAmt=0; for(const nz of nozzles) wAmt+=nz.strength;
-    waterGain.gain.setTargetAtTime(soundOn?Math.min(0.4,wAmt*0.32):0, now,0.05);
-    if(soundOn && running && Math.random()<tf*dt*2.2) crackle();
-  }
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth;H=window.innerHeight;
+  scene.width=W*DPR;scene.height=H*DPR;sctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize',resize); resize();
 
-  async function initCam(){
-    try{
-      if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-        errBox.textContent='이 화면에서는 카메라를 쓸 수 없어요. 파일을 PC에 내려받아 브라우저(크롬 권장)로 직접 열어 주세요.';
-        return false;
-      }
-      const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
-      cam.srcObject=stream; await cam.play(); return true;
-    }catch(e){
-      errBox.textContent='카메라를 열 수 없습니다. 권한 허용 여부, 다른 앱의 카메라 사용 여부를 확인해 주세요. (오류: '+e.name+')';
-      return false;
+/* ── 사운드 ── */
+let actx=null, master=null, fireGain=null, waterGain=null, noiseW=null;
+function makeNoise(type){
+  const len=actx.sampleRate*2, buf=actx.createBuffer(1,len,actx.sampleRate), d=buf.getChannelData(0);
+  if(type==='brown'){let last=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+0.02*w)/1.02;d[i]=last*3.2;}}
+  else{for(let i=0;i<len;i++)d[i]=Math.random()*2-1;}
+  return buf;
+}
+function initAudio(){
+  if(actx){if(actx.state==='suspended')actx.resume();return;}
+  const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
+  actx=new AC(); master=actx.createGain(); master.gain.value=0.9; master.connect(actx.destination);
+  noiseW=makeNoise('white');
+  const fb=actx.createBufferSource();fb.buffer=makeNoise('brown');fb.loop=true;
+  const flo=actx.createBiquadFilter();flo.type='lowpass';flo.frequency.value=720;
+  fireGain=actx.createGain();fireGain.gain.value=0; fb.connect(flo);flo.connect(fireGain);fireGain.connect(master);fb.start();
+  const wb=actx.createBufferSource();wb.buffer=noiseW;wb.loop=true;
+  const whi=actx.createBiquadFilter();whi.type='highpass';whi.frequency.value=1400;
+  const wbp=actx.createBiquadFilter();wbp.type='bandpass';wbp.frequency.value=3200;wbp.Q.value=0.6;
+  waterGain=actx.createGain();waterGain.gain.value=0; wb.connect(whi);whi.connect(wbp);wbp.connect(waterGain);waterGain.connect(master);wb.start();
+}
+function crackle(){
+  if(!actx)return;
+  const s=actx.createBufferSource();s.buffer=noiseW;
+  const f=actx.createBiquadFilter();f.type='bandpass';f.frequency.value=1200+Math.random()*2600;f.Q.value=2;
+  const g=actx.createGain();s.connect(f);f.connect(g);g.connect(master);
+  const t=actx.currentTime,peak=0.12+Math.random()*0.18;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+0.005);g.gain.exponentialRampToValueAtTime(0.0001,t+0.07+Math.random()*0.06);
+  s.start(t);s.stop(t+0.15);
+}
+function updateAudio(dt){
+  if(!actx)return;
+  const tf=totalFire(),now=actx.currentTime;
+  fireGain.gain.setTargetAtTime(soundOn?Math.min(0.55,tf*0.13):0,now,0.18);
+  let wAmt=0;for(const nz of nozzles)wAmt+=nz.strength;
+  waterGain.gain.setTargetAtTime(soundOn?Math.min(0.4,wAmt*0.3):0,now,0.05);
+  if(soundOn&&running&&Math.random()<tf*dt*2.2)crackle();
+}
+
+async function initCam(){
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      errBox.textContent='이 화면에서는 카메라를 쓸 수 없어요. 파일을 PC에 내려받아 크롬으로 직접 열어 주세요.';return false;
     }
+    const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:960},height:{ideal:540},facingMode:'user'},audio:false});
+    cam.srcObject=stream; await cam.play(); return true;
+  }catch(e){ errBox.textContent='카메라를 열 수 없습니다. 권한 허용 여부를 확인해 주세요. (오류: '+e.name+')'; return false; }
+}
+async function initHands(){
+  const vision=await FilesetResolver.forVisionTasks(CDN);
+  try{
+    handLandmarker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:MODEL,delegate:"GPU"},numHands:4,runningMode:"VIDEO"});
+  }catch(e){
+    handLandmarker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:MODEL,delegate:"CPU"},numHands:4,runningMode:"VIDEO"});
   }
+}
 
-  function seedFires(){
-    fireSources.length=0;embers.length=0;smokes.length=0;sprays.length=0;
-    for(let i=0;i<difficulty.n;i++){
-      fireSources.push({x:W*(0.18+0.64*Math.random()),y:H*(0.42+0.42*Math.random()),
-        intensity:difficulty.base*(0.85+Math.random()*0.3),
-        max:Math.min(1.15,difficulty.base+0.35+Math.random()*0.2)});
-    }
+function seedFires(){
+  fireSources.length=0;embers.length=0;smokes.length=0;sprays.length=0;
+  for(let i=0;i<difficulty.n;i++)
+    fireSources.push({x:W*(0.18+0.64*Math.random()),y:H*(0.42+0.42*Math.random()),intensity:difficulty.base*(0.85+Math.random()*0.3),max:Math.min(1.15,difficulty.base+0.35+Math.random()*0.2)});
+}
+function maybeSpread(dt){
+  if(fireSources.length===0)return;
+  const want=Math.min(difficulty.maxSources,difficulty.n+Math.floor(elapsed/difficulty.spreadEvery));
+  if(fireSources.length<want&&Math.random()<dt*0.55){
+    const b=fireSources[Math.floor(Math.random()*fireSources.length)];
+    fireSources.push({x:Math.max(40,Math.min(W-40,b.x+(Math.random()-.5)*W*0.34)),y:Math.max(H*0.24,Math.min(H*0.92,b.y+(Math.random()-.5)*H*0.28)),intensity:0.2,max:Math.min(1.15,difficulty.base+0.3+Math.random()*0.2)});
   }
-  function maybeSpread(dt){
-    if(fireSources.length===0)return;
-    const want=Math.min(difficulty.maxSources,difficulty.n+Math.floor(elapsed/difficulty.spreadEvery));
-    if(fireSources.length<want && Math.random()<dt*0.55){
-      const base=fireSources[Math.floor(Math.random()*fireSources.length)];
-      fireSources.push({x:Math.max(40,Math.min(W-40,base.x+(Math.random()-.5)*W*0.34)),
-        y:Math.max(H*0.24,Math.min(H*0.92,base.y+(Math.random()-.5)*H*0.28)),
-        intensity:0.2,max:Math.min(1.15,difficulty.base+0.3+Math.random()*0.2)});
-    }
-  }
-  function totalFire(){let s=0;for(const f of fireSources)s+=Math.max(0,f.intensity);return s;}
+}
+function totalFire(){let s=0;for(const f of fireSources)s+=Math.max(0,f.intensity);return s;}
 
-  function analyzeMotion(){
-    if(cam.readyState<2)return;
-    mctx.save(); if(mirror){mctx.translate(MW,0);mctx.scale(-1,1);} mctx.drawImage(cam,0,0,MW,MH); mctx.restore();
-    const frame=mctx.getImageData(0,0,MW,MH).data;
-    const gray=new Float32Array(MW*MH);
-    for(let i=0,p=0;i<frame.length;i+=4,p++) gray[p]=frame[i]*0.3+frame[i+1]*0.59+frame[i+2]*0.11;
-    motionGrid.fill(0);
-    if(prevGray){
-      for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
-        const idx=y*MW+x, d=Math.abs(gray[idx]-prevGray[idx]);
-        if(d>sensitivity){const c=Math.min(COLS-1,(x*COLS/MW)|0),r=Math.min(ROWS-1,(y*ROWS/MH)|0);motionGrid[r*COLS+c]+=d;}
-      }
-    }
-    prevGray=gray;
+/* ── 손 인식 → 노즐 ── */
+function videoToScreen(nx,ny){
+  const vw=cam.videoWidth,vh=cam.videoHeight,ir=vw/vh,sr=W/H;let dw,dh,dx,dy;
+  if(ir>sr){dh=H;dw=H*ir;dx=(W-dw)/2;dy=0;}else{dw=W;dh=W/ir;dx=0;dy=(H-dh)/2;}
+  return {x:dx+nx*dw,y:dy+ny*dh,dw,dh};
+}
+function detectHands(now){
+  if(!handLandmarker||cam.readyState<2)return lastHands;
+  if(cam.currentTime!==lastVideoTime){
+    lastVideoTime=cam.currentTime;
+    try{const res=handLandmarker.detectForVideo(cam,now);lastHands=res.landmarks||[];}catch(e){}
   }
-
-  // 화면 좌·우 절반에서 움직임 가중 중심 → 노즐(최대 2개, 2인 지원)
-  function computeNozzles(){
-    const cellW=W/COLS, cellH=H/ROWS, halfC=COLS/2;
-    const acc=[{sx:0,sy:0,m:0},{sx:0,sy:0,m:0}];
-    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
-      const m=motionGrid[r*COLS+c]; if(m<=cellCut)continue;
-      const half=c<halfC?0:1;
-      acc[half].sx+=(c+0.5)*cellW*m; acc[half].sy+=(r+0.5)*cellH*m; acc[half].m+=m;
-    }
-    const out=[];
-    for(const a of acc){
-      if(a.m>nozzleAct) out.push({x:a.sx/a.m, y:a.sy/a.m, strength:Math.min(1,a.m/strDenom), target:null});
-    }
-    return out;
+  return lastHands;
+}
+function handsToNozzles(hands){
+  const out=[];
+  for(const lm of hands){
+    if(!lm||lm.length<21)continue;
+    let cx=0,cy=0;const idxs=[0,5,9,13,17];
+    for(const i of idxs){cx+=lm[i].x;cy+=lm[i].y;} cx/=idxs.length;cy/=idxs.length;
+    const X=mirror?1-cx:cx;
+    const p=videoToScreen(X,cy);
+    let ddx=lm[9].x-lm[0].x, ddy=lm[9].y-lm[0].y; if(mirror)ddx=-ddx;
+    out.push({x:p.x,y:p.y,hx:ddx,hy:ddy,strength:0.85,target:null});
   }
-
-  function applyWater(dt){
-    for(const nz of nozzles){
-      let target=null,best=1e9;
-      for(const f of fireSources){const dx=f.x-nz.x,dy=f.y-nz.y,d=dx*dx+dy*dy;if(d<best){best=d;target=f;}}
-      nz.target=target;
-      if(target){
-        target.intensity-=Math.min(difficulty.waterRate,nz.strength*0.9)*dt;
-        spawnSplash(target.x,target.y,nz.strength);   // 줄기 끝 물보라
-      }
-    }
-  }
-  function spawnSplash(x,y,s){
-    const n=3+(s*11|0);
-    for(let i=0;i<n;i++){
-      if(sprays.length>=WATER_CAP)break;
-      const ang=Math.random()*Math.PI*2, sp=2+Math.random()*7*s;
-      sprays.push({x:x+(Math.random()-.5)*24,y:y+(Math.random()-.5)*24,
-        vx:Math.cos(ang)*sp, vy:Math.sin(ang)*sp-2.5, life:0.4+Math.random()*0.4, r:3+Math.random()*4.5});
-    }
-  }
-
-  function update(dt){
-    maybeSpread(dt);
-    if(running) for(const f of fireSources) f.intensity=Math.min(f.max,f.intensity+dt*difficulty.growth);
+  return out;
+}
+function applyWater(dt){
+  const REACH=H*0.55, COS=Math.cos(24*Math.PI/180);
+  for(const nz of nozzles){
+    const L=Math.hypot(nz.hx,nz.hy)||1, ux=nz.hx/L, uy=nz.hy/L;
+    nz.aimUx=ux; nz.aimUy=uy; nz.reach=REACH; nz.hitFire=null; nz.hitDist=REACH;
     for(const f of fireSources){
-      const it=Math.max(0,f.intensity); if(it<=0.02)continue;
-      const count=it*it*13;
-      for(let i=0;i<count;i++){
-        if(embers.length>=FIRE_CAP)break;
-        const spread=34*it;
-        embers.push({x:f.x+(Math.random()-.5)*spread,y:f.y+Math.random()*12,
-          vx:(Math.random()-.5)*0.8, vy:-(1.8+Math.random()*3.0)*(0.7+it),
-          life:0.6+Math.random()*0.8, max:0.6+Math.random()*0.8, size:(12+Math.random()*22)*(0.7+it), hot:Math.random()});
+      const dx=f.x-nz.x, dy=f.y-nz.y, dist=Math.hypot(dx,dy);
+      if(dist<1||dist>REACH) continue;
+      const dot=(dx*ux+dy*uy)/dist;      // 손이 겨눈 방향과의 일치도
+      if(dot>COS){                       // 좁은 원뿔 안에 든 불만
+        f.intensity-=Math.min(difficulty.waterRate,nz.strength*0.9)*dt;
+        spawnSplash(f.x,f.y,nz.strength);
+        if(dist<nz.hitDist){nz.hitDist=dist;nz.hitFire=f;}
       }
-      if(Math.random()<it*0.5 && smokes.length<SMOKE_CAP)
-        smokes.push({x:f.x+(Math.random()-.5)*38,y:f.y-10,vx:(Math.random()-.5)*0.5,vy:-(0.7+Math.random()*1.2),life:1.5+Math.random()*1.3,size:42+Math.random()*55,a:0});
     }
-    for(let i=fireSources.length-1;i>=0;i--) if(fireSources[i].intensity<=0) fireSources.splice(i,1);
-    const step=dt*60;
-    for(let i=embers.length-1;i>=0;i--){const p=embers[i];p.x+=p.vx*step;p.y+=p.vy*step;p.vy+=0.02*step;p.vx+=Math.sin(p.y*0.05+i)*0.03;p.life-=dt;if(p.life<=0)embers.splice(i,1);}
-    for(let i=smokes.length-1;i>=0;i--){const p=smokes[i];p.x+=p.vx*step;p.y+=p.vy*step;p.size+=0.5*step;p.a=Math.min(0.28,p.a+dt*0.4);p.life-=dt;if(p.life<=0)smokes.splice(i,1);}
-    for(let i=sprays.length-1;i>=0;i--){const p=sprays[i];p.x+=p.vx*step;p.y+=p.vy*step;p.vy+=0.25*step;p.life-=dt;if(p.life<=0||p.y>H+20)sprays.splice(i,1);}
   }
+}
+function spawnSplash(x,y,s){
+  const n=3+(s*11|0);
+  for(let i=0;i<n;i++){
+    if(sprays.length>=WATER_CAP)break;
+    const ang=Math.random()*Math.PI*2,sp=2+Math.random()*7*s;
+    sprays.push({x:x+(Math.random()-.5)*24,y:y+(Math.random()-.5)*24,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp-2.5,life:0.4+Math.random()*0.4,r:3+Math.random()*4.5});
+  }
+}
 
-  function drawBackground(){
-    if(bgIndex>=0 && backgrounds[bgIndex] && backgrounds[bgIndex].img.complete){
-      const img=backgrounds[bgIndex].img, ir=img.width/img.height, sr=W/H; let dw,dh,dx,dy;
-      if(ir>sr){dh=H;dw=H*ir;dx=(W-dw)/2;dy=0;}else{dw=W;dh=W/ir;dx=0;dy=(H-dh)/2;}
-      sctx.drawImage(img,dx,dy,dw,dh);
-    }else{const g=sctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#15171f');g.addColorStop(1,'#080a0f');sctx.fillStyle=g;sctx.fillRect(0,0,W,H);}
+function update(dt){
+  maybeSpread(dt);
+  if(running)for(const f of fireSources)f.intensity=Math.min(f.max,f.intensity+dt*difficulty.growth);
+  for(const f of fireSources){
+    const it=Math.max(0,f.intensity);if(it<=0.02)continue;
+    const count=it*it*13;
+    for(let i=0;i<count;i++){
+      if(embers.length>=FIRE_CAP)break;
+      const spread=34*it;
+      embers.push({x:f.x+(Math.random()-.5)*spread,y:f.y+Math.random()*12,vx:(Math.random()-.5)*0.8,vy:-(1.8+Math.random()*3.0)*(0.7+it),life:0.6+Math.random()*0.8,max:0.6+Math.random()*0.8,size:(12+Math.random()*22)*(0.7+it),hot:Math.random()});
+    }
+    if(Math.random()<it*0.5&&smokes.length<SMOKE_CAP)
+      smokes.push({x:f.x+(Math.random()-.5)*38,y:f.y-10,vx:(Math.random()-.5)*0.5,vy:-(0.7+Math.random()*1.2),life:1.5+Math.random()*1.3,size:42+Math.random()*55,a:0});
   }
-  function drawCam(){
-    if(camAlpha<=0.01||cam.readyState<2)return;
-    sctx.save();sctx.globalAlpha=camAlpha;
-    if(mirror){sctx.translate(W,0);sctx.scale(-1,1);}
-    const ir=cam.videoWidth/cam.videoHeight, sr=W/H; let dw,dh,dx,dy;
+  for(let i=fireSources.length-1;i>=0;i--)if(fireSources[i].intensity<=0)fireSources.splice(i,1);
+  const step=dt*60;
+  for(let i=embers.length-1;i>=0;i--){const p=embers[i];p.x+=p.vx*step;p.y+=p.vy*step;p.vy+=0.02*step;p.vx+=Math.sin(p.y*0.05+i)*0.03;p.life-=dt;if(p.life<=0)embers.splice(i,1);}
+  for(let i=smokes.length-1;i>=0;i--){const p=smokes[i];p.x+=p.vx*step;p.y+=p.vy*step;p.size+=0.5*step;p.a=Math.min(0.28,p.a+dt*0.4);p.life-=dt;if(p.life<=0)smokes.splice(i,1);}
+  for(let i=sprays.length-1;i>=0;i--){const p=sprays[i];p.x+=p.vx*step;p.y+=p.vy*step;p.vy+=0.25*step;p.life-=dt;if(p.life<=0||p.y>H+20)sprays.splice(i,1);}
+}
+
+function drawBackground(){
+  if(bgIndex>=0&&backgrounds[bgIndex]&&backgrounds[bgIndex].img.complete){
+    const img=backgrounds[bgIndex].img,ir=img.width/img.height,sr=W/H;let dw,dh,dx,dy;
     if(ir>sr){dh=H;dw=H*ir;dx=(W-dw)/2;dy=0;}else{dw=W;dh=W/ir;dx=0;dy=(H-dh)/2;}
-    sctx.drawImage(cam,dx,dy,dw,dh);sctx.restore();
+    sctx.drawImage(img,dx,dy,dw,dh);
+  }else{const g=sctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#15171f');g.addColorStop(1,'#080a0f');sctx.fillStyle=g;sctx.fillRect(0,0,W,H);}
+}
+function drawCam(){
+  if(camAlpha<=0.01||cam.readyState<2)return;
+  sctx.save();sctx.globalAlpha=camAlpha;
+  if(mirror){sctx.translate(W,0);sctx.scale(-1,1);}
+  const ir=cam.videoWidth/cam.videoHeight,sr=W/H;let dw,dh,dx,dy;
+  if(ir>sr){dh=H;dw=H*ir;dx=(W-dw)/2;dy=0;}else{dw=W;dh=W/ir;dx=0;dy=(H-dh)/2;}
+  sctx.drawImage(cam,dx,dy,dw,dh);sctx.restore();
+}
+function drawSmoke(){
+  for(const p of smokes){const g=sctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.size);g.addColorStop(0,`rgba(40,40,46,${p.a*(p.life>0.4?1:p.life/0.4)})`);g.addColorStop(1,'rgba(40,40,46,0)');sctx.fillStyle=g;sctx.beginPath();sctx.arc(p.x,p.y,p.size,0,7);sctx.fill();}
+}
+function drawFire(){
+  sctx.save();sctx.globalCompositeOperation='lighter';
+  for(const f of fireSources){const it=Math.max(0,f.intensity);if(it<0.05)continue;const R=160*it+55,g=sctx.createRadialGradient(f.x,f.y,0,f.x,f.y,R);g.addColorStop(0,`rgba(255,140,40,${0.28*it})`);g.addColorStop(1,'rgba(255,90,20,0)');sctx.fillStyle=g;sctx.beginPath();sctx.arc(f.x,f.y,R,0,7);sctx.fill();}
+  for(const p of embers){const lr=p.life/p.max;let col;if(p.hot>0.7)col=`rgba(255,238,170,${lr})`;else if(p.hot>0.35)col=`rgba(255,170,50,${lr*0.95})`;else col=`rgba(255,80,20,${lr*0.85})`;const s=p.size*(0.55+lr*0.65),g=sctx.createRadialGradient(p.x,p.y,0,p.x,p.y,s);g.addColorStop(0,col);g.addColorStop(1,'rgba(255,40,0,0)');sctx.fillStyle=g;sctx.beginPath();sctx.arc(p.x,p.y,s,0,7);sctx.fill();}
+  sctx.restore();
+}
+// 손에 소방호스 그리기
+function drawHose(nz){
+  const ax=nz.hx, ay=nz.hy, L=Math.hypot(ax,ay)||1, ux=ax/L, uy=ay/L;
+  const gripX=nz.x-ux*24, gripY=nz.y-uy*24;
+  const tipX=nz.x+ux*30, tipY=nz.y+uy*30;
+  sctx.save();sctx.lineCap='round';
+  sctx.strokeStyle='#c62828';sctx.lineWidth=18;sctx.beginPath();sctx.moveTo(gripX,gripY);sctx.lineTo(nz.x,nz.y);sctx.stroke(); // 빨간 호스
+  sctx.strokeStyle='#9aa3b2';sctx.lineWidth=13;sctx.beginPath();sctx.moveTo(nz.x,nz.y);sctx.lineTo(tipX,tipY);sctx.stroke(); // 금속 노즐
+  sctx.fillStyle='#ffd54a';sctx.beginPath();sctx.arc(gripX,gripY,7,0,7);sctx.fill(); // 손잡이
+  sctx.restore();
+  nz.tipX=tipX;nz.tipY=tipY;
+}
+function drawStreams(now){
+  sctx.save();sctx.globalCompositeOperation='screen';
+  for(const nz of nozzles){
+    if(nz.aimUx===undefined)continue;
+    const sx=nz.tipX!==undefined?nz.tipX:nz.x, sy=nz.tipY!==undefined?nz.tipY:nz.y;
+    const tx=nz.hitFire?nz.hitFire.x:nz.x+nz.aimUx*nz.reach;
+    const ty=nz.hitFire?nz.hitFire.y:nz.y+nz.aimUy*nz.reach;
+    const dx=tx-sx,dy=ty-sy,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,wob=Math.sin(now*0.018)*len*0.06;
+    const cx=(sx+tx)/2+nx*wob,cy=(sy+ty)/2+ny*wob,w=26+nz.strength*22;
+    sctx.lineCap='round';
+    sctx.strokeStyle=`rgba(120,205,255,${0.34+nz.strength*0.28})`;sctx.lineWidth=w;sctx.beginPath();sctx.moveTo(sx,sy);sctx.quadraticCurveTo(cx,cy,tx,ty);sctx.stroke();
+    sctx.strokeStyle=`rgba(225,248,255,${0.55+nz.strength*0.3})`;sctx.lineWidth=Math.max(3,w*0.42);sctx.beginPath();sctx.moveTo(sx,sy);sctx.quadraticCurveTo(cx,cy,tx,ty);sctx.stroke();
+    const drops=5+(nz.strength*9|0);
+    for(let i=0;i<drops;i++){const t=Math.random(),mt=1-t;const px=mt*mt*sx+2*mt*t*cx+t*t*tx+(Math.random()-.5)*14;const py=mt*mt*sy+2*mt*t*cy+t*t*ty+(Math.random()-.5)*14;const rr=3+Math.random()*4,g=sctx.createRadialGradient(px,py,0,px,py,rr*2);g.addColorStop(0,'rgba(220,245,255,.9)');g.addColorStop(1,'rgba(120,205,255,0)');sctx.fillStyle=g;sctx.beginPath();sctx.arc(px,py,rr*2,0,7);sctx.fill();}
   }
-  function drawSmoke(){
-    for(const p of smokes){
-      const g=sctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.size);
-      g.addColorStop(0,`rgba(40,40,46,${p.a*(p.life>0.4?1:p.life/0.4)})`);g.addColorStop(1,'rgba(40,40,46,0)');
-      sctx.fillStyle=g;sctx.beginPath();sctx.arc(p.x,p.y,p.size,0,7);sctx.fill();
-    }
+  sctx.restore();
+}
+function drawSplash(){
+  sctx.save();sctx.globalCompositeOperation='screen';
+  for(const p of sprays){const a=Math.min(1,p.life*2),g=sctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*2.8);g.addColorStop(0,`rgba(220,245,255,${a})`);g.addColorStop(0.5,`rgba(80,200,255,${a*0.7})`);g.addColorStop(1,'rgba(80,200,255,0)');sctx.fillStyle=g;sctx.beginPath();sctx.arc(p.x,p.y,p.r*2.8,0,7);sctx.fill();}
+  sctx.restore();
+}
+function updateHUD(){
+  gauge.style.width=Math.min(100,totalFire()/(difficulty.maxSources*0.9)*100).toFixed(0)+'%';
+  timerEl.textContent=elapsed.toFixed(1)+'초';
+}
+function checkWin(){
+  if(running&&started&&totalFire()<=0.001){
+    running=false;won=true;
+    overlay.classList.remove('hidden');
+    overlay.querySelector('h1').textContent='불을 모두 껐어요! 🎉';
+    overlay.querySelector('p').innerHTML=`기록 <b style="color:var(--ember-hot);font-size:24px;">${elapsed.toFixed(1)}초</b><br>정말 잘했어요. ‘시작’이나 ‘다시’를 눌러 또 도전해 보세요.`;
+    hud.classList.add('hidden');handTag.classList.add('hidden');hint.style.opacity=0;
   }
-  function drawFire(){
-    sctx.save();sctx.globalCompositeOperation='lighter';
-    for(const f of fireSources){const it=Math.max(0,f.intensity);if(it<0.05)continue;
-      const R=160*it+55,g=sctx.createRadialGradient(f.x,f.y,0,f.x,f.y,R);
-      g.addColorStop(0,`rgba(255,140,40,${0.28*it})`);g.addColorStop(1,'rgba(255,90,20,0)');
-      sctx.fillStyle=g;sctx.beginPath();sctx.arc(f.x,f.y,R,0,7);sctx.fill();}
-    for(const p of embers){const lr=p.life/p.max;let col;
-      if(p.hot>0.7)col=`rgba(255,238,170,${lr})`;else if(p.hot>0.35)col=`rgba(255,170,50,${lr*0.95})`;else col=`rgba(255,80,20,${lr*0.85})`;
-      const s=p.size*(0.55+lr*0.65),g=sctx.createRadialGradient(p.x,p.y,0,p.x,p.y,s);
-      g.addColorStop(0,col);g.addColorStop(1,'rgba(255,40,0,0)');
-      sctx.fillStyle=g;sctx.beginPath();sctx.arc(p.x,p.y,s,0,7);sctx.fill();}
-    sctx.restore();
-  }
-  // 호스 물줄기 본체
-  function drawStreams(now){
-    sctx.save();sctx.globalCompositeOperation='screen';
-    for(const nz of nozzles){
-      if(!nz.target)continue;
-      const sx=nz.x, sy=nz.y, tx=nz.target.x, ty=nz.target.y;
-      const dx=tx-sx, dy=ty-sy, len=Math.hypot(dx,dy)||1;
-      const nx=-dy/len, ny=dx/len;                       // 수직 방향(출렁임)
-      const wob=Math.sin(now*0.018)*len*0.06;
-      const cx=(sx+tx)/2+nx*wob, cy=(sy+ty)/2+ny*wob;     // 제어점
-      const w=26+nz.strength*22;
-      // 바깥 굵은 줄기
-      sctx.lineCap='round';
-      sctx.strokeStyle=`rgba(120,205,255,${0.34+nz.strength*0.28})`; sctx.lineWidth=w;
-      sctx.beginPath();sctx.moveTo(sx,sy);sctx.quadraticCurveTo(cx,cy,tx,ty);sctx.stroke();
-      // 밝은 코어
-      sctx.strokeStyle=`rgba(225,248,255,${0.55+nz.strength*0.3})`; sctx.lineWidth=Math.max(3,w*0.42);
-      sctx.beginPath();sctx.moveTo(sx,sy);sctx.quadraticCurveTo(cx,cy,tx,ty);sctx.stroke();
-      // 줄기 따라 흩날리는 물입자
-      const drops=5+(nz.strength*9|0);
-      for(let i=0;i<drops;i++){
-        const t=Math.random(), mt=1-t;
-        const px=mt*mt*sx+2*mt*t*cx+t*t*tx + (Math.random()-.5)*14;
-        const py=mt*mt*sy+2*mt*t*cy+t*t*ty + (Math.random()-.5)*14;
-        const rr=3+Math.random()*4, g=sctx.createRadialGradient(px,py,0,px,py,rr*2);
-        g.addColorStop(0,'rgba(220,245,255,.9)');g.addColorStop(1,'rgba(120,205,255,0)');
-        sctx.fillStyle=g;sctx.beginPath();sctx.arc(px,py,rr*2,0,7);sctx.fill();
-      }
-      // 노즐 발광
-      const ng=sctx.createRadialGradient(sx,sy,0,sx,sy,30);
-      ng.addColorStop(0,'rgba(200,240,255,.85)');ng.addColorStop(1,'rgba(120,205,255,0)');
-      sctx.fillStyle=ng;sctx.beginPath();sctx.arc(sx,sy,30,0,7);sctx.fill();
-    }
-    sctx.restore();
-  }
-  function drawSplash(){
-    sctx.save();sctx.globalCompositeOperation='screen';
-    for(const p of sprays){
-      const a=Math.min(1,p.life*2), g=sctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*2.8);
-      g.addColorStop(0,`rgba(220,245,255,${a})`);g.addColorStop(0.5,`rgba(80,200,255,${a*0.7})`);g.addColorStop(1,'rgba(80,200,255,0)');
-      sctx.fillStyle=g;sctx.beginPath();sctx.arc(p.x,p.y,p.r*2.8,0,7);sctx.fill();
-    }
-    sctx.restore();
-  }
-  function updateHUD(){
-    gauge.style.width=Math.min(100,totalFire()/(difficulty.maxSources*0.9)*100).toFixed(0)+'%';
-    timerEl.textContent=elapsed.toFixed(1)+'초';
-  }
-  function checkWin(){
-    if(running && started && totalFire()<=0.001){
-      running=false;won=true;
-      overlay.classList.remove('hidden');
-      overlay.querySelector('h1').textContent='불을 모두 껐어요! 🎉';
-      overlay.querySelector('p').innerHTML=`기록 <b style="color:var(--ember-hot);font-size:24px;">${elapsed.toFixed(1)}초</b><br>정말 잘했어요. ‘시작’이나 ‘다시’를 눌러 또 도전해 보세요.`;
-      hud.classList.add('hidden');hint.style.opacity=0;
-    }
-  }
+}
 
-  function loop(t){
-    if(!lastT)lastT=t;let dt=(t-lastT)/1000;lastT=t;if(dt>0.05)dt=0.05;
-    if(running)elapsed+=dt;
-    analyzeMotion();
-    nozzles = running ? computeNozzles() : [];
-    if(running)applyWater(dt);
-    update(dt);
-    updateAudio(dt);
-    sctx.clearRect(0,0,W,H);
-    drawBackground();drawCam();drawSmoke();drawFire();drawStreams(t);drawSplash();
-    if(running){updateHUD();checkWin();}
-    requestAnimationFrame(loop);
-  }
-
-  async function start(){
-    if(!cam.srcObject){const ok=await initCam();if(!ok)return;}
-    initAudio();
-    overlay.classList.add('hidden');hud.classList.remove('hidden');
-    won=false;started=true;running=true;elapsed=0;prevGray=null;
-    seedFires();
-    hint.style.opacity=1;setTimeout(()=>hint.style.opacity=0,4500);
-  }
-  function reset(){
-    running=false;won=false;started=false;elapsed=0;
-    fireSources.length=0;embers.length=0;smokes.length=0;sprays.length=0;nozzles=[];
-    hud.classList.add('hidden');overlay.classList.remove('hidden');
-    overlay.querySelector('h1').textContent='불을 꺼요! 🚒';
-    overlay.querySelector('p').innerHTML='웹캠 앞에서 <b>두 손을 모아 휘저으면</b> 소방호스 물줄기가 뻗어 나가요.<br>한 곳만 끄면 다른 곳이 다시 번지니, 빠르게 옮겨 다니며 꺼 주세요. 두 명이 함께 해도 됩니다.';
-  }
-
-  document.getElementById('startBtn').onclick=start;
-  document.getElementById('resetBtn').onclick=reset;
-  document.getElementById('camOpacity').oninput=e=>camAlpha=e.target.value/100;
-  document.getElementById('sens').oninput=e=>{sensV=+e.target.value;recalcSens();};
-  const mirrorBtn=document.getElementById('mirrorBtn');
-  mirrorBtn.onclick=()=>{mirror=!mirror;mirrorBtn.textContent='거울 '+(mirror?'on':'off');};
-  const soundBtn=document.getElementById('soundBtn');
-  soundBtn.onclick=()=>{soundOn=!soundOn;soundBtn.textContent='소리 '+(soundOn?'on':'off');if(soundOn)initAudio();};
-  const diffSeg=document.getElementById('diffSeg');
-  diffSeg.onclick=e=>{const b=e.target.closest('button');if(!b)return;difficulty=DIFF[b.dataset.d];[...diffSeg.children].forEach(c=>c.classList.toggle('on',c===b));};
-
-  function selectBg(idx){bgIndex=idx;document.querySelectorAll('.thumb').forEach(t=>{if(t.dataset.idx!==undefined)t.classList.toggle('active',+t.dataset.idx===idx);});}
-  function addThumb(idx,url){
-    [ovThumbs,thumbs].forEach(cont=>{const t=document.createElement('div');t.className='thumb';t.style.backgroundImage=`url(${url})`;t.dataset.idx=idx;t.onclick=()=>selectBg(idx);cont.appendChild(t);});
-  }
-  document.getElementById('bgInput').onchange=e=>{
-    for(const file of e.target.files){const url=URL.createObjectURL(file),img=new Image();img.src=url;backgrounds.push({img,url});const idx=backgrounds.length-1;addThumb(idx,url);if(bgIndex<0)selectBg(idx);}
-    e.target.value='';
-  };
-
+function loop(now){
+  if(!lastT)lastT=now;let dt=(now-lastT)/1000;lastT=now;if(dt>0.05)dt=0.05;
+  if(running)elapsed+=dt;
+  const hands=running?detectHands(now):[];
+  nozzles=running?handsToNozzles(hands):[];
+  if(running){handTag.textContent='손 '+nozzles.length+'개';}
+  if(running)applyWater(dt);
+  update(dt);updateAudio(dt);
+  sctx.clearRect(0,0,W,H);
+  drawBackground();drawCam();drawSmoke();drawFire();
+  for(const nz of nozzles)drawHose(nz);
+  drawStreams(now);drawSplash();
+  if(running){updateHUD();checkWin();}
   requestAnimationFrame(loop);
-})();
+}
+
+async function start(){
+  errBox.textContent='';
+  startBtn.disabled=true; startBtn.textContent='준비 중…';
+  if(!cam.srcObject){const ok=await initCam();if(!ok){startBtn.disabled=false;startBtn.textContent='시작';return;}}
+  if(!handLandmarker){
+    startBtn.textContent='손 인식 준비 중…';
+    try{await initHands();}
+    catch(e){errBox.textContent='손 인식 모델을 불러오지 못했어요. 인터넷 연결과 방화벽(jsdelivr.net, storage.googleapis.com 접근 허용)을 확인해 주세요.';startBtn.disabled=false;startBtn.textContent='시작';return;}
+  }
+  initAudio();
+  startBtn.disabled=false; startBtn.textContent='시작';
+  overlay.classList.add('hidden');hud.classList.remove('hidden');handTag.classList.remove('hidden');
+  won=false;started=true;running=true;elapsed=0;
+  seedFires();
+  hint.style.opacity=1;setTimeout(()=>hint.style.opacity=0,4500);
+}
+function reset(){
+  running=false;won=false;started=false;elapsed=0;
+  fireSources.length=0;embers.length=0;smokes.length=0;sprays.length=0;nozzles=[];
+  hud.classList.add('hidden');handTag.classList.add('hidden');overlay.classList.remove('hidden');
+  overlay.querySelector('h1').textContent='불을 꺼요! 🚒';
+  overlay.querySelector('p').innerHTML='웹캠 앞에서 <b>손바닥을 펴면</b> 소방호스가 손에 씌워져요.<br>호스를 불 쪽으로 가져가면 물줄기가 나가 불을 꺼요. 손은 <b>최대 4개(두 명)</b>까지 인식돼요.';
+}
+
+startBtn.onclick=start;
+document.getElementById('resetBtn').onclick=reset;
+document.getElementById('camOpacity').oninput=e=>camAlpha=e.target.value/100;
+const mirrorBtn=document.getElementById('mirrorBtn');
+mirrorBtn.onclick=()=>{mirror=!mirror;mirrorBtn.textContent='거울 '+(mirror?'on':'off');};
+const soundBtn=document.getElementById('soundBtn');
+soundBtn.onclick=()=>{soundOn=!soundOn;soundBtn.textContent='소리 '+(soundOn?'on':'off');if(soundOn)initAudio();};
+const diffSeg=document.getElementById('diffSeg');
+diffSeg.onclick=e=>{const b=e.target.closest('button');if(!b)return;difficulty=DIFF[b.dataset.d];[...diffSeg.children].forEach(c=>c.classList.toggle('on',c===b));};
+
+function selectBg(idx){bgIndex=idx;document.querySelectorAll('.thumb').forEach(t=>{if(t.dataset.idx!==undefined)t.classList.toggle('active',+t.dataset.idx===idx);});}
+function addThumb(idx,url){[ovThumbs,thumbs].forEach(cont=>{const t=document.createElement('div');t.className='thumb';t.style.backgroundImage=`url(${url})`;t.dataset.idx=idx;t.onclick=()=>selectBg(idx);cont.appendChild(t);});}
+document.getElementById('bgInput').onchange=e=>{
+  for(const file of e.target.files){const url=URL.createObjectURL(file),img=new Image();img.src=url;backgrounds.push({img,url});const idx=backgrounds.length-1;addThumb(idx,url);if(bgIndex<0)selectBg(idx);}
+  e.target.value='';
+};
+
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
