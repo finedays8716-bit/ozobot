@@ -39,9 +39,9 @@
   .seg button{border:0;border-radius:0;padding:9px 12px;font-size:13px;background:transparent;color:var(--txt-dim);}
   .seg button.on{background:rgba(255,122,24,.28);color:var(--txt);}
 
-  #overlay{position:absolute;inset:0;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;background:radial-gradient(120% 100% at 50% 0%,rgba(255,90,30,.18),rgba(0,0,0,.74));}
+  #overlay{position:absolute;inset:0;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;background:linear-gradient(rgba(0,0,0,.52),rgba(0,0,0,.68)),radial-gradient(120% 100% at 50% 0%,rgba(255,90,30,.16),transparent);}
   #overlay h1{margin:0;font-size:clamp(28px,6vw,52px);font-weight:800;letter-spacing:-.02em;text-shadow:0 2px 18px rgba(255,90,30,.45);}
-  #overlay p{margin:0;max-width:580px;line-height:1.6;color:var(--txt-dim);font-size:15px;}
+  #overlay p{margin:0;max-width:580px;line-height:1.6;color:#e4e8ee;font-size:15px;text-shadow:0 1px 6px rgba(0,0,0,.85);}
   #bgPick{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 20px;border-radius:16px;background:rgba(0,0,0,.35);border:1px solid var(--panel-line);}
   #ovThumbs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:480px;min-height:4px;}
   #ovThumbs .thumb{width:64px;height:48px;}
